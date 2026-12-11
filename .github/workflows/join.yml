@@ -1,0 +1,101 @@
+# Adds the author of a "Join request" issue to the chosen group team.
+# Needs the repository secret ORG_MEMBERS_TOKEN (see README.md).
+
+name: Join a group
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+# Handle one request at a time, so two students cannot both take the last place in a group.
+concurrency:
+  group: join-requests
+  cancel-in-progress: false
+
+jobs:
+  join:
+    runs-on: ubuntu-latest
+    env:
+      ORG: miun-vt2027
+      MAX_MEMBERS: "2"          # students per group, including pending invitations
+      FIRST_GROUP: "1"          # group-01
+      LAST_GROUP: "15"          # group-15
+      USERNAME: ${{ github.event.issue.user.login }}
+      ISSUE: ${{ github.event.issue.number }}
+      BODY: ${{ github.event.issue.body }}
+      REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      ADMIN_TOKEN: ${{ secrets.ORG_MEMBERS_TOKEN }}
+    steps:
+      - name: Handle join request
+        run: |
+          set -uo pipefail
+
+          # Reply on the issue, then close and lock it.
+          reply() {
+            gh issue comment "$ISSUE" --repo "$REPO" --body "$1"
+            gh issue close "$ISSUE" --repo "$REPO" --reason "${2:-completed}"
+            gh issue lock "$ISSUE" --repo "$REPO" || true
+          }
+          # Organization API calls use the admin token.
+          org() { GH_TOKEN="$ADMIN_TOKEN" gh api "$@"; }
+
+          if [ -z "$ADMIN_TOKEN" ]; then
+            echo "::error::Secret ORG_MEMBERS_TOKEN is missing."
+            reply "Sorry, the join bot is not set up yet. Please contact your teachers." "not planned"
+            exit 1
+          fi
+
+          # 1. Which group did the student choose? Only accept a valid group name.
+          team=$(printf '%s\n' "$BODY" | grep -Eo 'group-[0-9]{2}' | head -n 1 || true)
+          num=-1
+          if [ -n "$team" ]; then num=$((10#${team#group-})); fi
+          if [ "$num" -lt "$FIRST_GROUP" ] || [ "$num" -gt "$LAST_GROUP" ]; then
+            reply "Sorry, I could not find a valid group in your request. Please open a new request and choose your group from the list." "not planned"
+            exit 0
+          fi
+          echo "Request: $USERNAME -> $team"
+
+          # 2. Teachers (organization owners) already see every group.
+          role=$(org "orgs/$ORG/memberships/$USERNAME" --jq '.role' 2>/dev/null || echo "none")
+          if [ "$role" = "admin" ]; then
+            reply "You are an owner of this organization and already have access to every group. Nothing to do." "not planned"
+            exit 0
+          fi
+
+          # 3. A student can be in one group only (active or pending membership).
+          for i in $(seq "$FIRST_GROUP" "$LAST_GROUP"); do
+            t=$(printf 'group-%02d' "$i")
+            if org "orgs/$ORG/teams/$t/memberships/$USERNAME" > /dev/null 2>&1; then
+              if [ "$t" = "$team" ]; then
+                reply "You are already in **$team**. If you have not accepted the invitation yet, accept it here: https://github.com/orgs/$ORG/invitation"
+              else
+                reply "You are already in **$t**. A student can only be in one group. If you chose the wrong group, please contact your teachers." "not planned"
+              fi
+              exit 0
+            fi
+          done
+
+          # 4. Is there still room in the group? Count members and pending invitations.
+          members=$(org "orgs/$ORG/teams/$team/members?per_page=100" --jq 'length')
+          pending=$(org "orgs/$ORG/teams/$team/invitations?per_page=100" --jq 'length')
+          if [ $((members + pending)) -ge "$MAX_MEMBERS" ]; then
+            reply "Sorry, **$team** is already full ($MAX_MEMBERS students). Please check your group number on Canvas, or contact your teachers." "not planned"
+            exit 0
+          fi
+
+          # 5. Add the student to the team. GitHub also sends an organization invitation if needed.
+          if ! state=$(org --method PUT "orgs/$ORG/teams/$team/memberships/$USERNAME" -f role=member --jq '.state'); then
+            echo "::error::Could not add $USERNAME to $team."
+            reply "Sorry, something went wrong. Your teachers have been notified in the workflow log; please contact them." "not planned"
+            exit 1
+          fi
+
+          if [ "$state" = "active" ]; then
+            reply "Welcome to **$team**! You now have access to your group's repository and project board. Start here: https://github.com/$ORG"
+          else
+            reply "You have been added to **$team**. One step left: accept the invitation to the organization here: https://github.com/orgs/$ORG/invitation (it expires after 7 days). Then start here: https://github.com/$ORG"
+          fi
