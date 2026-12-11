@@ -1,0 +1,39 @@
+name: Join my project group
+description: Get access to your DT002G group's repository and project board.
+title: "Join request"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Choose your group number (the one shown on Canvas) and click **Submit new issue**.
+        A bot answers within a minute and adds you to your group.
+  - type: dropdown
+    id: group
+    attributes:
+      label: Group
+      description: Your group number from Canvas.
+      options:
+        - group-01
+        - group-02
+        - group-03
+        - group-04
+        - group-05
+        - group-06
+        - group-07
+        - group-08
+        - group-09
+        - group-10
+        - group-11
+        - group-12
+        - group-13
+        - group-14
+        - group-15
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Confirmation
+      options:
+        - label: I am a student in DT002G Applied Computer Engineering (VT2027) and this is my group on Canvas.
+          required: true
