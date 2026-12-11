@@ -1,6 +1,6 @@
 # Join your DT002G project group
 
-**Students:** use the link on Canvas, choose your group number and click **Submit new issue**.
+**Students:** use the link on Canvas, choose your group number and click **Create**.
 A bot adds you to your group within a minute. If GitHub asks you to accept an invitation,
 open https://github.com/orgs/miun-vt2027/invitation and click **Join**.
 
@@ -32,7 +32,6 @@ The token expires; set a reminder to renew it before the course ends.
 ### Canvas links
 
 - General link: `https://github.com/miun-vt2027/join/issues/new?template=join.yml`
-- Link for one group (group pre-selected): add `&group=group-05` to the link above.
 
 ### Changing the settings
 
