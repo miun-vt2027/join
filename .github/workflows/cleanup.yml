@@ -1,0 +1,33 @@
+# Deletes closed join requests after one day, so students' usernames and groups
+# do not stay visible in this public repository.
+
+name: Clean up join requests
+
+on:
+  schedule:
+    - cron: "17 3 * * *"   # every night at 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  issues: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    env:
+      REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ secrets.ORG_MEMBERS_TOKEN }}
+    steps:
+      - name: Delete closed issues older than one day
+        run: |
+          set -uo pipefail
+          cutoff=$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh issue list --repo "$REPO" --state closed --limit 200 \
+            --json id,number,closedAt --jq ".[] | select(.closedAt < \"$cutoff\") | \"\(.id) \(.number)\"" |
+          while read -r id number; do
+            if gh api graphql -f query='mutation($id: ID!) { deleteIssue(input: {issueId: $id}) { clientMutationId } }' -f id="$id" > /dev/null; then
+              echo "Deleted #$number"
+            else
+              echo "::warning::Could not delete #$number"
+            fi
+          done
