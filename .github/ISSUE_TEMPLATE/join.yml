@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Choose your group number (the one shown on Canvas) and click **Submit new issue**.
+        Choose your group number (the one shown on Canvas) and click **Create**.
         A bot answers within a minute and adds you to your group.
   - type: dropdown
     id: group
