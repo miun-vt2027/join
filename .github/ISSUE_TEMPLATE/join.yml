@@ -9,9 +9,6 @@ body:
         Choose your group number (the one shown on Canvas) and click **Create**.
         A bot answers within a minute and adds you to your group.
 
-        If GitHub asks you to accept an invitation, accept it here: https://github.com/orgs/miun-vt2027/invitation
-        Picked the wrong group? Contact your teachers.
-
   - type: dropdown
     id: group
     attributes:
