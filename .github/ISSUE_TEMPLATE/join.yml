@@ -1,6 +1,7 @@
 name: Join my project group
 description: Get access to your DT002G group's repository and project board. If GitHub asks you to accept an invitation, accept it here: https://github.com/orgs/miun-vt2027/invitation
 Picked the wrong group? Contact your teachers.
+
 title: "Join request"
 body:
   - type: markdown
